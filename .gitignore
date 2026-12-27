@@ -1,0 +1,10 @@
+*.env*
+*.json
+*.mp4
+*.wav
+*.mp3
+*.key
+*.pem
+private/
+__pycache__/
+jobs/
