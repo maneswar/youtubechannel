@@ -11,7 +11,7 @@
 <div class="row" style="margin-bottom:13px"><input type="search" id="search" placeholder="Search by name or role" aria-label="Search agents"></div>
 <div class="tabs" id="tabs"></div><div id="cards"></div></section>
 <section id="review" hidden></section><section id="history" hidden></section><section id="auto" hidden></section>
-<section id="create" hidden><h1>New project</h1><div class="box"><textarea id="idea" placeholder="What happens in your story?" maxlength="600"></textarea><select id="kind"><option value="short">40s Short · 9:16</option><option value="episode">15 min episode · 16:9</option></select><label><input id="kids" type="checkbox"> Made for kids</label><button class="go" id="start">Create script &amp; voice</button><p>Uses OpenAI and Sarvam credits. Video is a separate paid step.</p></div></section>
+<section id="create" hidden><h1>New project</h1><div class="box"><textarea id="idea" placeholder="What happens in your story?" maxlength="600"></textarea><select id="kind"><option value="short">40s Short · 9:16</option><option value="episode">15 min episode · 16:9</option></select><label><input id="kids" type="checkbox"> Made for kids</label><button class="go" id="start">Create script &amp; voice</button><p>Uses OpenAI and Sarvam credits. Video is a separate paid step.</p></div><details><summary>Import a Katha script</summary><p>Choose a daily JSON package and select the story to prepare for narration.</p><input id="file" style="max-width:100%" type="file" accept=".json"><div class="stack" id="choices"></div></details></section>
 <dialog id="detail"><form method="dialog"><button style="float:right">Close</button></form><div id="report"></div></dialog></main>
 <script>
 const $=id=>document.getElementById(id), names=['Audience scout','Originality & safety','Story development','Scene direction','Picture editing','Finishing','Telugu dialogue','Voice direction','Sound mix','Producer review']
@@ -94,6 +94,20 @@ async function action(data){
  selected=x.id||selected;$('notice').textContent='';await sync();if(data.cmd!=='daily')go('team')
  }catch(e){$('notice').textContent=e.message}finally{busy=false}}
 $('start').onclick=()=>{let idea=$('idea').value.trim();if(!idea)return $('idea').focus();if(confirm('Use OpenAI and Sarvam credits for this project?'))action({cmd:'plan',idea,kind:$('kind').value,kids:$('kids').checked})}
+$('file').onchange=async e=>{
+ let target=$('choices');target.replaceChildren()
+ try{
+  let file=e.target.files[0];if(!file||file.size>1000000)throw Error()
+  let data=JSON.parse(await file.text())
+  if(data.items.length!==2)throw Error()
+  data.items.forEach((item,i)=>{
+   let kind=i?'episode':'short'
+   btn(target,kind+' · '+item.title+' · '+(item.kids?'Kids':'General'),()=>{
+    if(confirm('Prepare this script using OpenAI and Sarvam credits?'))action({cmd:'import',kind,item})
+   })
+  })
+ }catch{target.textContent='Choose a valid Katha daily JSON file.'}
+}
 async function sync(){
  let seq=++serial,r=await fetch('/status');if(!r.ok)throw Error('Sign in again')
  let data=await r.json();if(seq!==serial)return

@@ -80,6 +80,13 @@ def test():
             s.act(dict(cmd="daily",enabled=True))
             s.schedule()
             assert len(s.jobs())==5 and s.daily_enabled()
+        entry=dict(cmd='import',kind='short',item=dict(title='Test import',kids=True,scenes=[dict(line='hello',shot='track',seconds=10)]*4))
+        imported=s.act(entry)
+        assert s.act(entry)['id']==imported['id']
+        must_block(dict(entry,kind='episode'))
+        with patch.object(s,'write',side_effect=[replies[1],replies[-1]]),patch.object(s,'voice',return_value=b'test'),patch.object(s,'duration',return_value=8):
+            s.prepare(imported,s.root/imported['id'])
+        assert imported['state']=='voice review' and imported['scenes'][0]['shot']=='track'
         print('PASS: login, CSRF header, 10 role handoffs, voice gate, caps, dimensions, approval, changes, scheduler deduplication')
 if __name__=='__main__':
     s.datetime_real=s.datetime

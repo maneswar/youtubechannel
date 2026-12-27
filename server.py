@@ -87,6 +87,28 @@ def voice(line):
     return base64.b64decode(r.json()['audios'][0],validate=True)
 def duration(p):
     return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]))
+def import_script(body):
+    kind=body.get('kind')
+    data=body.get('item')
+    need(kind in ('short','episode') and isinstance(data,dict),'Choose a Katha project')
+    title=data.get('title')
+    need(isinstance(title,str) and 0<len(title.strip())<=180,'Invalid title')
+    scenes=data.get('scenes')
+    need(isinstance(scenes,list) and len(scenes)==(4 if kind=='short' else 90),'Expected 4 or 90 ten-second scenes')
+    source=[]
+    for r in scenes:
+        need(isinstance(r,dict) and r.get('seconds')==10,'Use 10s scenes')
+        for k,n in [('line',450),('shot',950)]:
+            need(isinstance(r.get(k),str) and 0<len(r[k].strip())<=n,'Invalid '+k)
+        source.append(dict(seconds=10,line=r['line'],shot=r['shot']))
+    uid='script-'+hashlib.sha256(json.dumps(source,sort_keys=True).encode()).hexdigest()[:24]
+    if (root/uid).exists():return next(j for j in jobs() if j['id']==uid)
+    need(get('OPENAI_API_KEY') and get('SARVAM_API_KEY'),'Add both planning keys')
+    j=plan(kind,data.get('kids'),title,uid)
+    j.update(source=source,brief=dict(title=title,hook=source[0]['line'],story=source))
+    save(j)
+    return j
+
 def prepare(j,p):
     need(get('OPENAI_API_KEY') and get('SARVAM_API_KEY'),'Add OpenAI and Sarvam keys')
     history=[x.get('title') for x in jobs()[:30] if x['id']!=j['id']]
@@ -103,18 +125,23 @@ def prepare(j,p):
     need(review['safe'] is True,'Editorial hold')
     mark(j,3)
     count=j['seconds']//10
-    beats=write('outline',f"Story developer: outline {count} consecutive ten-second shots grouped into {(count+9)//10} chapters. Supply chapters array of strings, each covering up to 10 shots with a distinct turn. Story {brief}")['chapters']
-    need(len(beats)==(count+9)//10,'Chapter count mismatch')
-    mark(j,3,' '.join(map(str,beats)))
-    scenes=[]
-    for offset in range(0,count,10):
+    if 'source' in j:
+        scenes=[dict(r) for r in j['source']]
+        mark(j,3,f'{count} imported lines')
         mark(j,4)
-        n=min(10,count-offset)
-        script=write('direction',f"Scene director. Plan exactly {n} moving shots for chapter {offset//10+1} of {beats}. Story bible {brief}. Previous shot {scenes[-1:]}. Return scenes array with shot (English cinema camera blocking, light and action, repeat exact character appearance every time, max 850 chars), line (natural modern Roman Telugu with everyday English, 14-18 words), speech (same dialogue in Telugu script for TTS, retain English words). No text overlays. A single offscreen narrator. Duration 10 seconds per shot. Finish on the reveal only in final chapter.")
-        need(len(script['scenes'])==n,'Shot count mismatch')
-        for r in script['scenes']:
-            need(all(isinstance(r[k],str) and r[k].strip() for k in ('shot','speech','line')),'Incomplete scene')
-            scenes.append({k:r[k] for k in ('shot','line','speech')}|{'seconds':10})
+    else:
+        beats=write('outline',f"Story developer: outline {count} consecutive ten-second shots grouped into {(count+9)//10} chapters. Supply chapters array of strings, each covering up to 10 shots with a distinct turn. Story {brief}")['chapters']
+        need(len(beats)==(count+9)//10,'Chapter count mismatch')
+        mark(j,3,' '.join(map(str,beats)))
+        scenes=[]
+        for offset in range(0,count,10):
+            mark(j,4)
+            n=min(10,count-offset)
+            script=write('direction',f"Scene director. Plan exactly {n} moving shots for chapter {offset//10+1} of {beats}. Story bible {brief}. Previous shot {scenes[-1:]}. Return scenes array with shot (English cinema camera blocking, light and action, repeat exact character appearance every time, max 850 chars), line (natural modern Roman Telugu with everyday English, 14-18 words), speech (same dialogue in Telugu script for TTS, retain English words). No text overlays. A single offscreen narrator. Duration 10 seconds per shot. Finish on the reveal only in final chapter.")
+            need(len(script['scenes'])==n,'Shot count mismatch')
+            for r in script['scenes']:
+                need(all(isinstance(r[k],str) and r[k].strip() for k in ('shot','speech','line')),'Incomplete scene')
+                scenes.append({k:r[k] for k in ('shot','line','speech')}|{'seconds':10})
     j['scenes']=scenes
     mark(j,4,f'{count} motion prompts with continuity references')
     mark(j,7)
@@ -279,6 +306,7 @@ def act(body:dict):
     with lock:
         try:
             cmd=body.get('cmd')
+            if cmd=='import':return import_script(body)
             if cmd=='daily':
                 enabled=body.get('enabled')
                 need(type(enabled)==bool,'Choose on or off')
