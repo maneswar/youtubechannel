@@ -11,7 +11,7 @@
 <div class="row" style="margin-bottom:13px"><input type="search" id="search" placeholder="Search by name or role" aria-label="Search agents"></div>
 <div class="tabs" id="tabs"></div><div id="cards"></div></section>
 <section id="review" hidden></section><section id="history" hidden></section><section id="auto" hidden></section>
-<section id="create" hidden><h1>New project</h1><div class="box"><textarea id="idea" placeholder="What happens in your story?" maxlength="600"></textarea><select id="kind"><option value="short">40s Short · 9:16</option><option value="episode">15 min episode · 16:9</option></select><label><input id="kids" type="checkbox"> Made for kids</label><button class="go" id="start">Create script &amp; voice</button><p>Uses OpenAI and Sarvam credits. Video is a separate paid step.</p></div><details><summary>Import a Katha script</summary><p>Choose a daily JSON package and select the story to prepare for narration.</p><input id="file" style="max-width:100%" type="file" accept=".json"><div class="stack" id="choices"></div></details></section>
+<section id="create" hidden><h1>New project</h1><div class="box"><textarea id="idea" placeholder="What happens in your story?" maxlength="600"></textarea><select id="kind"><option value="short">Short · up to 40s · 9:16</option><option value="episode">15 min episode · 16:9</option></select><label><input id="kids" type="checkbox"> Made for kids</label><button class="go" id="start">Create script &amp; voice</button><p>Uses OpenAI and Sarvam credits. Video is a separate paid step.</p></div><details><summary>Import a Katha script</summary><p>Choose a daily JSON package and select the story to prepare for narration.</p><input id="file" style="max-width:100%" type="file" accept=".json"><div class="stack" id="choices"></div></details></section>
 <dialog id="detail"><form method="dialog"><button style="float:right">Close</button></form><div id="report"></div></dialog></main>
 <script>
 const $=id=>document.getElementById(id), names=['Audience scout','Originality & safety','Story development','Scene direction','Picture editing','Finishing','Telugu dialogue','Voice direction','Sound mix','Producer review']
@@ -148,7 +148,7 @@ if(['final review','voice review','approved','held'].includes(j.state)){
 }
 el(p,'p','Private review only. No automatic YouTube publishing.')
 let d=el(p,'details','');el(d,'summary','Script & shot list')
-for(let [i,r] of (j.scenes||[]).entries()){el(d,'b',(i*10)+'s  '+r.line);el(d,'p',r.shot)}
+for(let [i,r] of (j.scenes||[]).entries()){el(d,'b','Shot '+(i+1)+' · '+r.line);el(d,'p',r.shot)}
 }
 function refresh(){sync().catch(()=>$('live').textContent='Offline · retrying')}
 go('team');refresh();setInterval(refresh,5000)

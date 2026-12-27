@@ -130,14 +130,14 @@ def prepare(j,p):
         mark(j,3,f'{count} imported lines')
         mark(j,4)
     else:
-        beats=write('outline',f"Story developer: outline {count} consecutive ten-second shots grouped into {(count+9)//10} chapters. Supply chapters array of strings, each covering up to 10 shots with a distinct turn. Story {brief}")['chapters']
+        beats=write('outline',f"Story developer: One protagonist, one concrete goal. Hook immediately, show a choice, its consequence, then a payoff using a prop established earlier. Every shot must explain why the next one happens. No unexplained cast changes. Outline {count} consecutive ten-second shots grouped into {(count+9)//10} chapters. Supply chapters array of strings, each covering up to 10 shots with a distinct turn. Story {brief}")['chapters']
         need(len(beats)==(count+9)//10,'Chapter count mismatch')
         mark(j,3,' '.join(map(str,beats)))
         scenes=[]
         for offset in range(0,count,10):
             mark(j,4)
             n=min(10,count-offset)
-            script=write('direction',f"Scene director. Plan exactly {n} moving shots for chapter {offset//10+1} of {beats}. Story bible {brief}. Previous shot {scenes[-1:]}. Return scenes array with shot (English cinema camera blocking, light and action, repeat exact character appearance every time, max 850 chars), line (natural modern Roman Telugu with everyday English, 14-18 words), speech (same dialogue in Telugu script for TTS, retain English words). No text overlays. A single offscreen narrator. Duration 10 seconds per shot. Finish on the reveal only in final chapter.")
+            script=write('direction',f"Scene director. Plan exactly {n} moving shots for chapter {offset//10+1} of {beats}. Story bible {brief}. Previous shot {scenes[-1:]}. Return scenes array with shot (English cinema camera blocking, light and action, repeat exact character appearance every time, max 850 chars), line (natural modern Roman Telugu with everyday English, 14-18 words), speech (same dialogue in Telugu script for TTS, retain English words). No text overlays. A single offscreen narrator. Ten seconds of source motion per shot. Start in action and show the essential beat in the first four seconds. Keep place, props and wardrobe consistent. Finish on the reveal only in final chapter.")
             need(len(script['scenes'])==n,'Shot count mismatch')
             for r in script['scenes']:
                 need(all(isinstance(r[k],str) and r[k].strip() for k in ('shot','speech','line')),'Incomplete scene')
@@ -147,7 +147,7 @@ def prepare(j,p):
     mark(j,7)
     for start in range(0,count,10):
         batch=scenes[start:start+10]
-        result=write('coach',f"Dialogue coach. Polish the exact {len(batch)} lines in order. Modern friendly spoken Telugu with natural English. No forced slang. 14–17 words per 10s. Return lines array of objects with line (Roman Telugu) and speech (Telugu script with English). {batch}")['lines']
+        result=write('coach',f"Dialogue coach. Polish the exact {len(batch)} lines in order. Modern friendly spoken Telugu with natural English. One flowing voiceover across cuts. Explain causes, not camera movements or facial expressions. Preserve all character identities, key props, story logic and punchline. No forced slang. Aim for 17–21 spoken words per shot without filler. Return lines array of objects with line (Roman Telugu) and speech (Telugu script with English). {batch}")['lines']
         need(len(result)==len(batch),'Voice count mismatch')
         for r,b in zip(batch,result):
             need(0<len(b['speech'])<=260 and b['line'].strip(),'Invalid narration')

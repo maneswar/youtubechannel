@@ -16,3 +16,9 @@ with tempfile.TemporaryDirectory() as work:
    assert (info[0]['width'],info[0]['height'])==size and info[1]['codec_type']=='audio'
    assert all(abs(float(x['duration'])-1)<.1 for x in info)
    print(kind,source,'OK',flush=True)
+ # A short line must not leave seconds of silence before the next shot.
+ run('ffmpeg','-v','error','-y','-f','lavfi','-i','sine=frequency=440:duration=0.3','001.wav')
+ run(sys.executable,renderer,'test.json','short','.','tight.mp4')
+ seconds=float(run('ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','tight.mp4'))
+ assert .47 <= seconds <= .55, seconds
+ print('Speech-led short OK',seconds)
