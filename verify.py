@@ -1,5 +1,5 @@
 """Offline integration tests. No provider/network access."""
-import os,tempfile,secrets,base64
+import json,os,tempfile,secrets,base64
 from unittest.mock import patch
 from pathlib import Path
 from fastapi.testclient import TestClient
@@ -24,8 +24,28 @@ def test():
         must_block(a)
         lines=[dict(line='Test',speech='Test',shot='Move')]*4
         replies=[dict(title='test',hook='hook'),dict(safe=True,reason='test'),dict(chapters=['chapter']),dict(scenes=lines),dict(lines=lines)]
-        with patch.object(s,'write',side_effect=replies),patch.object(s,'voice',return_value=b'sample'),patch.object(s,'duration',return_value=8):
+        replies[0].update(plot='story',characterBible='cast',ending='end')
+        def reply(data):
+            return dict(choices=[dict(finish_reason='stop',message=dict(content=json.dumps(data)))])
+        retry=dict(cmd='retry_review',id=uid)
+        with patch.object(s,'api',side_effect=[reply(replies[0]),reply(dict(safe=True))]) as api:
+            try:s.prepare(j,p)
+            except ValueError as exc:assert 'safety.reason' in str(exc)
+            else:raise AssertionError('Missing safety reason')
+            fmt=api.call_args.args[2]['response_format']['json_schema']
+            assert fmt['strict'] and 'reason' in fmt['schema']['required']
+        assert j['stage']==2 and not j['charges']
+        j.update(state='held',reason='KeyError')
+        del j['brief'] # legacy job
+        s.save(j)
+        j=s.act(retry)
+        must_block(retry)
+        assert j['kids'] and j['idea']=='test'
+        with patch.object(s,'api',side_effect=list(map(reply,replies))),patch.object(s,'voice',return_value=b'sample'),patch.object(s,'duration',return_value=8):
             s.prepare(j,p)
+        must_block(retry)
+        with patch.object(s,'jobs',return_value=[dict(j,state='held',stage=2,scenes=[],reports={'2':'unsafe'})]):
+            must_block(retry)
         assert j['state']=='voice review'
         must_block(a)
         cmd=dict(cmd='render',id=uid)

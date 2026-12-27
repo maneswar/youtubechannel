@@ -20,6 +20,10 @@ if(!j){p.textContent='Start with a Short. Listen to the narration before authori
 if(previous===JSON.stringify(j))return;previous=JSON.stringify(j);p.replaceChildren()
 el(p,'small',j.date+'   /   '+j.kind+'   /   '+(j.kids?'Made for kids':'General audience'))
 el(p,'h2',j.title||j.idea||'Story development');el(p,'p',[j.state,j.reason,j.notes,j.notice,j.charges.length*10+' video seconds reserved'].filter(Boolean).join(' · '))
+if(j.state==='held'&&j.stage===2&&!('2' in j.reports)&&!j.charges.length&&!j.scenes){
+ el(p,'p',j.brief?'Retry from safety review.':'The original idea is saved. The brief and title will be regenerated.')
+ el(p,'button','Retry script & voice').onclick=()=>{if(confirm('Use OpenAI and Sarvam credits for this same idea and audience? No video generation.'))action({id:j.id,cmd:'retry_review'})}
+}
 const path='/media/'+j.id+'/'
 if(j.sha){let v=el(p,'video','');v.controls=true;v.src=path+'cut.mp4'}
 if(j.state==='voice review'){
