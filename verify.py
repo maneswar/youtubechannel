@@ -70,9 +70,16 @@ def test():
         s.act(dict(cmd='changes',id=uid,notes='Change ending'))
         must_block(a)
         with patch.object(s,'datetime') as dt,patch.dict(os.environ,DAILY='yes'):
-            dt.now.return_value=s.datetime_real(2026,12,28,7,tzinfo=s.ist)
+            dt.now.return_value=(s.datetime_real.now(s.ist)+s.timedelta(days=1)).replace(hour=7)
             s.schedule();s.schedule()
             assert len(s.jobs())==3
+            s.act(dict(cmd="daily",enabled=False))
+            assert not s.daily_enabled()
+            dt.now.return_value+=s.timedelta(days=1)
+            s.plan("short",True,"already started")
+            s.act(dict(cmd="daily",enabled=True))
+            s.schedule()
+            assert len(s.jobs())==5 and s.daily_enabled()
         print('PASS: login, CSRF header, 10 role handoffs, voice gate, caps, dimensions, approval, changes, scheduler deduplication')
 if __name__=='__main__':
     s.datetime_real=s.datetime

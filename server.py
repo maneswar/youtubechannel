@@ -202,18 +202,31 @@ def notify(j):
     except Exception:
         j['notice']='Delivery failed'
         save(j)
-def schedule():
+schedule_epoch=datetime(2026,12,27).date()
+
+def daily_enabled():
+    flag=root/'daily.txt'
+    return (flag.read_text().strip() if flag.exists() else get('DAILY'))=='yes'
+
+def schedule(force=False):
     now=datetime.now(ist)
-    if get('DAILY')!='yes' or now.hour<6:return
+    if not force and (not daily_enabled() or now.hour<6):return
+    if not get('OPENAI_API_KEY') or not get('SARVAM_API_KEY'):return
+    day=now.date().isoformat()
+    existing={j['kind'] for j in jobs() if j['date']==day and j['state']!='held'}
+    added=[]
     for kind in ['short','episode']:
-        uid=today()+'-'+kind
+        if kind in existing:continue
+        uid=day+'-'+kind
         if not (root/uid).exists():
-            plan(kind,(now.date().toordinal()%2==0)==(kind=='short'),'New original Telugu situational comedy with a visual twist',uid)
+            added.append(plan(kind,((now.date()-schedule_epoch).days%2==0)==(kind=='short'),
+                'New original Telugu situational comedy with a visual twist. Naturalistic live action, expressive faces, motivated camera movement, no slides.',uid))
+    return added
 def worker(stop):
     while not stop.wait(2):
         with lock:
             schedule()
-            j=next((x for x in reversed(jobs()) if x['state'] in ['queued','authorized']),None)
+            j=next((x for x in sorted(jobs(),key=lambda x:(x['state']!='authorized',x['created'])) if x['state'] in ['queued','authorized']),None)
             if not j:continue
             start=j['state']=='queued'
             j['state']='working'
@@ -250,9 +263,11 @@ async def secure(request:Request,call_next):
     return res
 @app.get('/')
 def home():return FileResponse('desk.html')
+@app.get('/team.webp')
+def portraits():return FileResponse('team.webp')
 @app.get('/status')
 def status():
-    return dict(keys=[bool(get(k)) for k in ('OPENAI_API_KEY','SARVAM_API_KEY','RUNWAYML_API_SECRET')],daily=get('DAILY')=='yes',limits=limits(),jobs=jobs())
+    return dict(keys=[bool(get(k)) for k in ('OPENAI_API_KEY','SARVAM_API_KEY','RUNWAYML_API_SECRET')],daily=daily_enabled(),date=today(),limits=limits(),jobs=jobs())
 @app.get('/media/{uid}/{name}')
 def media(uid:str,name:str):
     if not any(x['id']==uid for x in jobs()) or not (name=='cut.mp4' or (name.endswith('.wav') and name[:-4].isdigit())):raise HTTPException(404)
@@ -264,6 +279,15 @@ def act(body:dict):
     with lock:
         try:
             cmd=body.get('cmd')
+            if cmd=='daily':
+                enabled=body.get('enabled')
+                need(type(enabled)==bool,'Choose on or off')
+                if enabled:need(get('OPENAI_API_KEY') and get('SARVAM_API_KEY'),'Add both planning keys')
+                tmp=root/'daily.tmp'
+                tmp.write_text('yes' if enabled else 'no')
+                tmp.replace(root/'daily.txt')
+                added=schedule(force=True) if enabled else []
+                return dict(id=added[0]['id'] if added else None)
             if cmd=='plan':
                 need(get('OPENAI_API_KEY') and get('SARVAM_API_KEY'),'Add both planning keys')
                 return plan(body['kind'],body['kids'],body['idea'])
@@ -276,6 +300,7 @@ def act(body:dict):
                 j.update(state='queued',stage=0)
             elif cmd=='render':
                 need(j['state']=='voice review' and get('RUNWAYML_API_SECRET'),'Review voice or check key')
+                need(not any(x['state']=='authorized' or (x['state']=='working' and x['stage'] in (5,6,10)) for x in jobs()),'Another render is in progress')
                 d,m=limits()
                 dates=[day for x in jobs() for day in x['charges']]
                 need(d>=10*dates.count(today())+j['seconds'] and m>=10*sum(day[:7]==today()[:7] for day in dates)+j['seconds'],'Insufficient seconds allowance')
