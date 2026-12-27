@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements.txt
+!server.py
+!render.py
+!desk.html
+!verify.py

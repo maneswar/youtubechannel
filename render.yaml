@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: katha-production
+    runtime: docker
+    plan: standard
+    autoDeployTrigger: "off"
+    disk:
+      name: studio-data
+      mountPath: /data
+      sizeGB: 20
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: STUDIO_PASSWORD
+        generateValue: true
+      - key: DAILY
+        value: "no"
+      - key: MAX_VIDEO_SECONDS_DAY
+        value: "40"
+      - key: MAX_VIDEO_SECONDS_MONTH
+        value: "40"
